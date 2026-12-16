@@ -161,3 +161,42 @@ footer {
         padding: 30px 15px;
     }
 }
+
+/* Appointment History - Divya */
+
+#myAppointments {
+    background-color: #f4f8fc;
+}
+
+#viewAppointmentsBtn {
+    max-width: 300px;
+    margin: 20px auto;
+}
+
+#appointmentHistory {
+    max-width: 800px;
+    margin: 20px auto;
+}
+
+.appointment-card {
+    background: white;
+    padding: 20px;
+    margin-bottom: 20px;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.appointment-card p {
+    margin-bottom: 10px;
+}
+
+.appointment-card button {
+    background-color: #dc3545;
+    max-width: 250px;
+}
+
+.appointment-card button:hover {
+    background-color: #a71d2a;
+}
