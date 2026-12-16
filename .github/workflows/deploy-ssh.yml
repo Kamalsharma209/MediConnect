@@ -1,0 +1,29 @@
+name: Deploy MediConnect via SSH
+
+on:
+  push:
+    branches:
+      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Test SSH Connection
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          fingerprint: ${{ secrets.EC2_HOST_FINGERPRINT }}
+          port: 22
+          timeout: 30s
+          script: |
+            echo "SSH connection successful"
+            whoami
+            hostname
