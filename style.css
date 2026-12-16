@@ -1,0 +1,163 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background-color: #f4f8fc;
+    color: #333;
+    line-height: 1.6;
+}
+
+header {
+    background-color: #0077b6;
+    color: white;
+    padding: 25px;
+    text-align: center;
+}
+
+header h1 {
+    font-size: 36px;
+}
+
+nav {
+    margin-top: 15px;
+}
+
+nav a {
+    color: white;
+    text-decoration: none;
+    margin: 10px;
+    font-weight: bold;
+}
+
+nav a:hover {
+    color: #caf0f8;
+}
+
+section {
+    padding: 50px 20px;
+    text-align: center;
+}
+
+#home {
+    background: #caf0f8;
+    padding: 80px 20px;
+}
+
+#home h2 {
+    font-size: 32px;
+    color: #0077b6;
+}
+
+#home a {
+    display: inline-block;
+    margin-top: 20px;
+    padding: 12px 25px;
+    background: #0077b6;
+    color: white;
+    text-decoration: none;
+    border-radius: 6px;
+}
+
+#searchDoctor {
+    width: 100%;
+    max-width: 450px;
+    padding: 12px;
+    margin: 25px 0;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+}
+
+#doctorList {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    max-width: 1100px;
+    margin: auto;
+}
+
+.doctor-card {
+    background: white;
+    padding: 25px;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+.doctor-card h3 {
+    color: #0077b6;
+}
+
+#appointmentForm {
+    max-width: 500px;
+    margin: 25px auto;
+    padding: 25px;
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    text-align: left;
+}
+
+#appointmentForm label {
+    display: block;
+    margin-top: 15px;
+    font-weight: bold;
+}
+
+#appointmentForm input,
+#appointmentForm select {
+    width: 100%;
+    padding: 12px;
+    margin-top: 5px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+}
+
+button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 20px;
+    background: #0077b6;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #023e8a;
+}
+
+footer {
+    background: #023e8a;
+    color: white;
+    text-align: center;
+    padding: 20px;
+}
+
+@media (max-width: 900px) {
+    #doctorList {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 600px) {
+    #doctorList {
+        grid-template-columns: 1fr;
+    }
+
+    header h1 {
+        font-size: 28px;
+    }
+
+    nav a {
+        display: inline-block;
+        margin: 6px;
+    }
+
+    section {
+        padding: 30px 15px;
+    }
+}
