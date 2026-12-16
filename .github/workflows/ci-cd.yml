@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - develop
+
+  pull_request:
+    branches:
+      - develop
+
   workflow_dispatch:
 
 permissions:
@@ -20,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Code
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Setup Node.js
@@ -32,11 +37,11 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      - name: Check Required Files
+      - name: Verify Project Files
         run: |
           test -f index.html
-          test -f script.js
           test -f style.css
+          test -f script.js
           test -f playwright.config.js
 
       - name: Check JavaScript
@@ -54,6 +59,9 @@ jobs:
       - name: Run Automated Tests
         run: npx playwright test
 
+      - name: Test Success
+        run: echo "MediConnect tests passed"
+
 
   # =========================
   # CD - DEPLOY
@@ -64,58 +72,14 @@ jobs:
     runs-on: ubuntu-latest
     needs: test
 
-    concurrency:
-      group: mediconnect-deployment
-      cancel-in-progress: false
+    if: >-
+      ${{
+        github.event_name == 'push' ||
+        github.event_name == 'workflow_dispatch'
+      }}
 
     steps:
-      - name: Checkout Code
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Prepare Website Files
-        run: |
-          set -e
-
-          mkdir -p release
-
-          cp index.html script.js style.css release/
-
-          for dir in js assets data css; do
-            if [ -d "$dir" ]; then
-              cp -r "$dir" release/
-            fi
-          done
-
-      - name: Upload Website to EC2
-        uses: appleboy/scp-action@v1
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          fingerprint: ${{ secrets.EC2_HOST_FINGERPRINT }}
-          port: 22
-          source: "release/*"
-          target: "/tmp/mediconnect-upload"
-          strip_components: 1
-
-      - name: Deploy Website Using SSH
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          fingerprint: ${{ secrets.EC2_HOST_FINGERPRINT }}
-          port: 22
-          command_timeout: 10m
-
-          script: |
-            set -e
-
-            echo "Starting MediConnect deployment..."
-
-            test -f /tmp/mediconnect-upload/index.html
-
-            sudo -n mkdir -p /var/www/html
-
-            sudo -n cp -a \
-              /tmp
+      - name:
