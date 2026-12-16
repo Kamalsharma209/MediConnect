@@ -1,26 +1,21 @@
-// MediConnect - Booking Form Validation
-// Member 2: Divya
-
-function validateBooking(doctorId, patientName, date, timeSlot) {
-
-    // Check doctor selection
-    if (!doctorId || !String(doctorId).trim()) {
+function validateBooking(doctorId, patientName, patientEmail, date, timeSlot) {
+    if (!doctorId || !getDoctorById(String(doctorId).trim())) {
         return "Please select a doctor.";
     }
 
-    // Check patient name
-    if (!patientName || !patientName.trim()) {
+    if (!patientName || !String(patientName).trim()) {
         return "Please enter the patient name.";
     }
 
-    // Check appointment date
+    if (!patientEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(patientEmail).trim())) {
+        return "Please enter a valid email address.";
+    }
+
     if (!date) {
         return "Please select an appointment date.";
     }
 
-    // Validate YYYY-MM-DD format
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-
     if (!match) {
         return "Please select a valid appointment date.";
     }
@@ -30,28 +25,39 @@ function validateBooking(doctorId, patientName, date, timeSlot) {
     const day = Number(match[3]);
 
     const selectedDate = new Date(year, month - 1, day);
-
-    if (
-        selectedDate.getFullYear() !== year ||
-        selectedDate.getMonth() !== month - 1 ||
-        selectedDate.getDate() !== day
-    ) {
+    if (selectedDate.getFullYear() !== year
+        || selectedDate.getMonth() !== month - 1
+        || selectedDate.getDate() !== day) {
         return "Please select a valid appointment date.";
     }
 
-    // Get today's local date
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    // Reject past dates
-    if (selectedDate < today) {
+    if (date < formatLocalDate(new Date())) {
         return "Past appointment dates are not allowed.";
     }
 
-    // Check time slot
     if (!timeSlot || !String(timeSlot).trim()) {
         return "Please select an appointment time slot.";
     }
 
-    return null; // Validation successful
+    const doctor = getDoctorById(doctorId);
+    if (!doctor.slots.includes(timeSlot)) {
+        return "Please choose a valid time slot for this doctor.";
+    }
+
+    const appointments = getAppointments();
+    const duplicate = appointments.some(appointment =>
+        appointment.status === "Confirmed"
+        && appointment.doctorId === doctorId
+        && appointment.date === date
+        && appointment.timeSlot === timeSlot
+    );
+    if (duplicate) {
+        return "That time slot is already booked. Please choose another time.";
+    }
+
+    if (!getAvailableSlots(doctorId, date).includes(timeSlot)) {
+        return "That time slot is no longer available. Please choose another time.";
+    }
+
+    return null;
 }
