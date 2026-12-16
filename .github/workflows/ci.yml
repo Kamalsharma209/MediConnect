@@ -12,18 +12,35 @@ on:
       - main
 
 jobs:
-  basic-check:
+  automated-testing:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Display Message
-        run: echo "MediConnect CI Pipeline Started"
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify Node.js
+        run: |
+          node --version
+          npm --version
+
+      - name: Test README File
+        run: |
+          test -f README.md
+          echo "README test passed"
+
+      - name: Test Workflow File
+        run: |
+          test -f .github/workflows/ci.yml
+          echo "Workflow test passed"
 
       - name: Check Repository Files
         run: ls -la
 
-      - name: Pipeline Completed
-        run: echo "CI Pipeline Executed Successfully"
+      - name: Testing Completed
+        run: echo "MediConnect automated checks passed"
