@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediConnect browser tests</title>
+    <style>
+        body { color: #17333d; font: 16px/1.5 Arial, sans-serif; margin: 2rem auto; max-width: 860px; padding: 0 1rem; }
+        button { background: #087f82; border: 0; border-radius: 6px; color: white; cursor: pointer; font: inherit; font-weight: 700; padding: 0.7rem 1rem; }
+        #testResults { list-style: none; padding: 0; }
+        #testResults li { border-bottom: 1px solid #dce8e5; padding: 0.65rem 0; }
+        .passed { color: #176f4c; }
+        .failed { color: #a53438; }
+        iframe { border: 1px solid #dce8e5; height: 600px; margin-top: 1rem; width: 100%; }
+        .visually-hidden { height: 1px; left: -10000px; overflow: hidden; position: absolute; width: 1px; }
+    </style>
+</head>
+<body>
+    <h1>MediConnect browser functional tests</h1>
+    <p>Runs the booking and responsive UI checks in an embedded copy of the app. Existing appointment data is restored when the run finishes.</p>
+    <button id="runTests" type="button">Run all 13 tests</button>
+    <p id="testSummary" role="status" aria-live="polite">Ready to run.</p>
+    <ol id="testResults"></ol>
+    <iframe id="appFrame" title="MediConnect test fixture" src="../index.html"></iframe>
+    <script src="functional-tests.js"></script>
+</body>
+</html>

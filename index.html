@@ -3,108 +3,124 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MediConnect - Healthcare Appointment System</title>
+    <meta name="description" content="Find trusted local doctors and book appointments with MediConnect.">
+    <title>MediConnect | Find care that fits</title>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-
-    <header>
-        <h1>MediConnect</h1>
-        <p>Your Health, Our Priority</p>
-
-        <nav>
-            <a href="#home">Home</a>
-            <a href="#doctors">Find Doctors</a>
-            <a href="#appointment">Book Appointment</a>
-            <a href="#contact">Contact</a>
-        </nav>
+    <header class="site-header">
+        <div class="header-inner">
+            <a class="brand" href="#home" aria-label="MediConnect home">
+                <span class="brand-mark" aria-hidden="true">+</span>
+                <span>MediConnect</span>
+            </a>
+            <nav aria-label="Main navigation">
+                <a href="#home">Home</a>
+                <a href="#doctors">Find doctors</a>
+                <a href="#appointment">Book appointment</a>
+                <a href="#myAppointments">My appointments</a>
+            </nav>
+        </div>
     </header>
 
-    <section id="home">
-        <h2>Welcome to MediConnect</h2>
-        <p>Find trusted doctors and book appointments easily.</p>
-        <a href="#doctors">Find a Doctor</a>
-    </section>
+    <main>
+        <section id="home" class="hero">
+            <div class="hero-copy">
+                <p class="eyebrow">CARE THAT CONNECTS</p>
+                <h1>Your health deserves<br>the right doctor.</h1>
+                <p>Discover trusted specialists near you and book a visit in just a few clicks.</p>
+                <a class="primary-link" href="#doctors">Find your doctor <span aria-hidden="true">→</span></a>
+            </div>
+            <div class="hero-note" aria-label="MediConnect helps you find care">
+                <span class="hero-note-icon" aria-hidden="true">♡</span>
+                <p>Good care starts with<br><strong>a simple connection.</strong></p>
+            </div>
+        </section>
 
-    <section id="doctors">
-        <h2>Our Doctors</h2>
+        <section id="doctors" class="content-section">
+            <div class="section-heading">
+                <p class="eyebrow">OUR CARE TEAM</p>
+                <h2>Meet our doctors</h2>
+                <p>Explore experienced specialists and find a time that works for you.</p>
+            </div>
+            <label class="search-label" for="searchDoctor">Search by doctor, specialty, clinic, or location</label>
+            <input type="search" id="searchDoctor" placeholder="e.g. cardiology or Riverside" autocomplete="off">
+            <p id="doctorSearchStatus" class="muted" aria-live="polite"></p>
+            <div id="doctorList" class="doctor-grid"></div>
+        </section>
 
-        <input type="text" id="searchDoctor"
-               placeholder="Search doctors by name or specialization">
-
-        <div id="doctorList">
-            <div class="doctor-card">
-                <h3>Dr. Rahul Sharma</h3>
-                <p>Cardiologist</p>
-                <p>Experience: 10 years</p>
+        <section id="appointment" class="booking-section">
+            <div class="booking-intro">
+                <p class="eyebrow">TAKE THE NEXT STEP</p>
+                <h2>Book an appointment</h2>
+                <p>Choose your doctor and an available time. Your appointment details will be saved on this device.</p>
+                <div class="booking-tip"><span aria-hidden="true">✓</span> No account needed</div>
+                <div class="booking-tip"><span aria-hidden="true">✓</span> Easy appointment management</div>
             </div>
 
-            <div class="doctor-card">
-                <h3>Dr. Priya Mehta</h3>
-                <p>Dermatologist</p>
-                <p>Experience: 8 years</p>
+            <div class="booking-panel">
+                <form id="appointmentForm" novalidate>
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="patientName">Patient name</label>
+                            <input type="text" id="patientName" name="patientName" autocomplete="name" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="patientEmail">Email address</label>
+                            <input type="email" id="patientEmail" name="patientEmail" autocomplete="email" required>
+                        </div>
+                        <div class="form-field form-field-wide">
+                            <label for="doctor">Choose a doctor</label>
+                            <select id="doctor" name="doctor" required>
+                                <option value="">Select a doctor</option>
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label for="date">Appointment date</label>
+                            <input type="date" id="date" name="date" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="timeSlot">Available time</label>
+                            <select id="timeSlot" name="timeSlot" required disabled>
+                                <option value="">Choose a doctor and date first</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p id="consultationFee" class="fee-note">Select a doctor to see the consultation fee.</p>
+                    <button class="submit-button" type="submit">Confirm appointment</button>
+                    <p id="bookingMessage" class="status-message" role="status" aria-live="polite"></p>
+                    <section id="appointmentConfirmation" class="confirmation-card" aria-live="polite" hidden>
+                        <h3>Appointment confirmed</h3>
+                        <div id="confirmationDetails"></div>
+                    </section>
+                </form>
             </div>
+        </section>
 
-            <div class="doctor-card">
-                <h3>Dr. Amit Verma</h3>
-                <p>Neurologist</p>
-                <p>Experience: 12 years</p>
+        <section id="myAppointments" class="content-section history-section">
+            <div class="section-heading">
+                <p class="eyebrow">YOUR VISITS</p>
+                <h2>My appointments</h2>
+                <p>Review upcoming visits and manage your bookings.</p>
             </div>
-
-            <div class="doctor-card">
-                <h3>Dr. Neha Singh</h3>
-                <p>Pediatrician</p>
-                <p>Experience: 7 years</p>
-            </div>
-
-            <div class="doctor-card">
-                <h3>Dr. Arjun Kapoor</h3>
-                <p>Orthopedic Specialist</p>
-                <p>Experience: 9 years</p>
-            </div>
-
-            <div class="doctor-card">
-                <h3>Dr. Sneha Gupta</h3>
-                <p>General Physician</p>
-                <p>Experience: 6 years</p>
-            </div>
-        </div>
-    </section>
-
-    <section id="appointment">
-        <h2>Book an Appointment</h2>
-
-        <form id="appointmentForm">
-            <label for="patientName">Patient Name</label>
-            <input type="text" id="patientName" required>
-
-            <label for="patientEmail">Email</label>
-            <input type="email" id="patientEmail" required>
-
-            <label for="doctor">Select Doctor</label>
-            <select id="doctor" required>
-                <option value="">Choose Doctor</option>
-                <option>Dr. Rahul Sharma</option>
-                <option>Dr. Priya Mehta</option>
-                <option>Dr. Amit Verma</option>
-                <option>Dr. Neha Singh</option>
-                <option>Dr. Arjun Kapoor</option>
-                <option>Dr. Sneha Gupta</option>
-            </select>
-
-            <label for="date">Appointment Date</label>
-            <input type="date" id="date" required>
-
-            <button type="submit">Book Appointment</button>
-        </form>
-    </section>
+            <button type="button" id="viewAppointmentsBtn" class="secondary-button">Refresh appointments</button>
+            <p id="historyMessage" class="status-message" role="status" aria-live="polite"></p>
+            <div id="appointmentHistory" class="appointment-list"></div>
+        </section>
+    </main>
 
     <footer id="contact">
+        <a class="brand footer-brand" href="#home"><span class="brand-mark" aria-hidden="true">+</span><span>MediConnect</span></a>
+        <p>Care, made a little easier.</p>
         <p>Contact: support@mediconnect.example</p>
-        <p>&copy; 2026 MediConnect. All Rights Reserved.</p>
+        <small>&copy; 2026 MediConnect. All rights reserved.</small>
     </footer>
 
-    <link rel="stylesheet" href="style.css">
+    <script src="js/doctors.js"></script>
+    <script src="js/validation.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/booking.js"></script>
+    <script src="js/appointments.js"></script>
     <script src="script.js"></script>
-
 </body>
 </html>
