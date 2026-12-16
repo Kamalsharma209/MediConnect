@@ -18,16 +18,15 @@ permissions:
 
 jobs:
 
-  # ==========================================
+  # =====================================
   # CI - AUTOMATED TESTING
-  # ==========================================
+  # =====================================
 
   test:
     name: MediConnect Automated Testing
     runs-on: ubuntu-latest
 
     steps:
-
       - name: Checkout Repository
         uses: actions/checkout@v4
 
@@ -74,9 +73,9 @@ jobs:
           if-no-files-found: ignore
 
 
-  # ==========================================
-  # BUILD - PACKAGE APPLICATION
-  # ==========================================
+  # =====================================
+  # PACKAGE APPLICATION
+  # =====================================
 
   package:
     name: Package MediConnect
@@ -84,7 +83,6 @@ jobs:
     needs: test
 
     steps:
-
       - name: Checkout Repository
         uses: actions/checkout@v4
 
@@ -115,7 +113,7 @@ jobs:
           tar -czf "mediconnect-${GITHUB_SHA}.tar.gz" \
             -C release .
 
-      - name: Upload GitHub Release Artifact
+      - name: Upload Release Artifact
         uses: actions/upload-artifact@v4
         with:
           name: mediconnect-release
@@ -123,9 +121,9 @@ jobs:
           if-no-files-found: error
 
 
-  # ==========================================
-  # CD - AWS DEPLOYMENT
-  # ==========================================
+  # =====================================
+  # CD - DEPLOY FROM DEVELOP
+  # =====================================
 
   deploy:
     name: Deploy MediConnect to AWS EC2
@@ -135,14 +133,20 @@ jobs:
       - test
       - package
 
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # FIX: Deploy from develop, not main.
+    if: >-
+      ${{
+        github.ref == 'refs/heads/develop' &&
+        (github.event_name == 'push' ||
+         github.event_name == 'workflow_dispatch')
+      }}
 
     permissions:
       contents: read
       id-token: write
 
     concurrency:
-      group: mediconnect-production
+      group: mediconnect-deployment
       cancel-in-progress: false
 
     env:
@@ -151,7 +155,6 @@ jobs:
       EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
 
     steps:
-
       - name: Download Release Package
         uses: actions/download-artifact@v4
         with:
@@ -178,24 +181,26 @@ jobs:
           aws s3 cp "$PACKAGE" \
             "s3://${S3_BUCKET}/releases/mediconnect-${GITHUB_SHA}.tar.gz"
 
+          echo "Release uploaded to S3"
+
       - name: Verify S3 Artifact
         run: |
           aws s3api head-object \
             --bucket "$S3_BUCKET" \
             --key "releases/mediconnect-${GITHUB_SHA}.tar.gz"
 
-      - name: Verify EC2 SSM Status
+      - name: Check EC2 Systems Manager Status
         run: |
           STATUS=$(aws ssm describe-instance-information \
             --filters "Key=InstanceIds,Values=${EC2_INSTANCE_ID}" \
             --query "InstanceInformationList[0].PingStatus" \
             --output text)
 
-          echo "SSM status: $STATUS"
+          echo "EC2 status: $STATUS"
 
           test "$STATUS" = "Online"
 
-      - name: Prepare EC2 Deployment Script
+      - name: Prepare Deployment Script
         run: |
           cat > deploy.sh <<'SCRIPT'
           #!/bin/bash
@@ -203,22 +208,23 @@ jobs:
 
           BASE="/var/www/mediconnect"
           WEBROOT="/var/www/html"
+
           RELEASE="$BASE/releases/$RELEASE_SHA"
           ARCHIVE="/tmp/mediconnect-$RELEASE_SHA.tar.gz"
 
-          # Require the versioned deployment layout.
+          # Require the preconfigured versioned web root.
           test -L "$WEBROOT"
           test -d "$BASE/releases"
 
           PREVIOUS="$(readlink -f "$WEBROOT")"
+          test -f "$PREVIOUS/index.html"
 
-          # Download and validate the new release.
           mkdir -p "$RELEASE"
 
           aws s3 cp \
             "s3://$BUCKET/releases/mediconnect-$RELEASE_SHA.tar.gz" \
             "$ARCHIVE" \
-            --region ap-south-1
+            --region "$REGION"
 
           tar -xzf "$ARCHIVE" -C "$RELEASE"
 
@@ -229,7 +235,6 @@ jobs:
 
           nginx -t
 
-          # Restore the previous release on failure.
           rollback() {
             ln -s "$PREVIOUS" "$BASE/rollback-link"
             mv -Tf "$BASE/rollback-link" "$WEBROOT"
@@ -238,11 +243,9 @@ jobs:
 
           trap rollback ERR
 
-          # Activate the new release atomically.
           ln -s "$RELEASE" "$BASE/new-current"
           mv -Tf "$BASE/new-current" "$WEBROOT"
 
-          # Verify locally.
           curl -fsS http://127.0.0.1/ \
             -o /tmp/mediconnect-check.html
 
@@ -265,7 +268,7 @@ jobs:
 
           ENCODED=$(base64 -w 0 deploy.sh)
 
-          COMMAND="printf '%s' '$ENCODED' | base64 -d | env RELEASE_SHA='$GITHUB_SHA' BUCKET='$S3_BUCKET' bash"
+          COMMAND="printf '%s' '$ENCODED' | base64 -d | env RELEASE_SHA='$GITHUB_SHA' BUCKET='$S3_BUCKET' REGION='$AWS_REGION' bash"
 
           jq -n \
             --arg command "$COMMAND" \
@@ -275,7 +278,7 @@ jobs:
             --instance-ids "$EC2_INSTANCE_ID" \
             --document-name "AWS-RunShellScript" \
             --parameters file://parameters.json \
-            --comment "Deploy MediConnect" \
+            --comment "Deploy MediConnect from develop" \
             --query "Command.CommandId" \
             --output text)
 
@@ -310,13 +313,12 @@ jobs:
           grep -q 'searchDoctor' deployed.html
           grep -q 'doctorList' deployed.html
 
-          echo "MediConnect deployment verified"
+          echo "MediConnect website verification passed"
 
-      - name: Record Deployment
+      - name: Deployment Completed
         run: |
-          echo "Deployment completed"
-          echo "Commit: $GITHUB_SHA"
-          echo "Instance: $EC2_INSTANCE_ID"
-          echo "Bucket: $S3_BUCKET"
+          echo "MediConnect deployment completed"
+          echo "Branch: ${GITHUB_REF_NAME}"
+          echo "Commit: ${GITHUB_SHA}"
+          echo "Instance: ${EC2_INSTANCE_ID}"
           echo "Time: $(date -u)"
-
