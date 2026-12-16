@@ -4,18 +4,21 @@ on:
   push:
     branches:
       - develop
+      - main
 
   pull_request:
     branches:
       - develop
+      - main
+
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-
-  ci:
-    name: CI Automated Checks
+  test:
+    name: MediConnect Automated Testing
     runs-on: ubuntu-latest
 
     steps:
@@ -26,37 +29,62 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
 
-      - name: Verify Node.js
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Check Required Files
         run: |
-          node --version
-          npm --version
+          test -f README.md
+          test -f index.html
+          test -f script.js
+          test -f style.css
+          test -f playwright.config.js
 
-      - name: Check README
-        run: test -f README.md
+      - name: Check JavaScript Syntax
+        run: |
+          node --check script.js
+          find js -type f -name "*.js" \
+            -exec node --check {} \; 2>/dev/null || test ! -d js
 
-      - name: Check Workflow
-        run: test -f .github/workflows/ci-cd.yml
+      - name: Install Playwright Browser
+        run: npx playwright install --with-deps chromium
 
-      - name: CI Completed
-        run: echo "MediConnect CI checks passed"
+      - name: Run Automated Browser Tests
+        run: npx playwright test
 
-  deploy:
-    name: Deployment Preparation
+      - name: Upload Test Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mediconnect-test-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+
+  package:
+    name: Package Application
     runs-on: ubuntu-latest
-    needs: ci
+    needs: test
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Display Deployment Information
+      - name: Create Release Package
         run: |
-          echo "MediConnect Deployment Preparation"
-          echo "Commit: $GITHUB_SHA"
+          mkdir -p release
+          cp index.html script.js style.css release/
+          if [ -d js ]; then cp -r js release/; fi
+          if [ -d assets ]; then cp -r assets release/; fi
+          if [ -d data ]; then cp -r data release/; fi
+          if [ -d css ]; then cp -r css release/; fi
+          tar -czf mediconnect-${GITHUB_SHA}.tar.gz -C release .
 
-      - name: Verify Repository
-        run: test -f README.md
-
-      - name: Deployment Preparation Completed
-        run: echo "Deployment preparation successful"
+      - name: Upload Release Package
+        uses: actions/upload-artifact@v4
+        with:
+          name: mediconnect-release
+          path: mediconnect-*.tar.gz
