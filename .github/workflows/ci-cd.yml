@@ -41,6 +41,8 @@ jobs:
 
       - name: Check Required Files
         run: |
+          set -e
+
           test -f README.md
           test -f index.html
           test -f script.js
@@ -49,6 +51,8 @@ jobs:
 
       - name: Check JavaScript Syntax
         run: |
+          set -e
+
           node --check script.js
 
           if [ -d js ]; then
@@ -72,21 +76,11 @@ jobs:
             test-results/
           if-no-files-found: ignore
 
+      # =====================================
+      # PACKAGE TESTED APPLICATION
+      # =====================================
 
-  # =====================================
-  # PACKAGE APPLICATION
-  # =====================================
-
-  package:
-    name: Package MediConnect
-    runs-on: ubuntu-latest
-    needs: test
-
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Create Release Package
+      - name: Prepare Release Files
         run: |
           set -e
 
@@ -94,44 +88,33 @@ jobs:
 
           cp index.html script.js style.css release/
 
-          if [ -d js ]; then
-            cp -r js release/
-          fi
+          for dir in js assets data css; do
+            if [ -d "$dir" ]; then
+              cp -r "$dir" release/
+            fi
+          done
 
-          if [ -d assets ]; then
-            cp -r assets release/
-          fi
-
-          if [ -d data ]; then
-            cp -r data release/
-          fi
-
-          if [ -d css ]; then
-            cp -r css release/
-          fi
-
-          tar -czf "mediconnect-${GITHUB_SHA}.tar.gz" \
-            -C release .
+          test -f release/index.html
+          test -f release/script.js
+          test -f release/style.css
 
       - name: Upload Release Artifact
         uses: actions/upload-artifact@v4
         with:
           name: mediconnect-release
-          path: mediconnect-*.tar.gz
+          path: release/
           if-no-files-found: error
 
 
   # =====================================
-  # CD - TEST SSH CONNECTION
+  # CD - DEPLOY USING SSH
   # =====================================
 
   deploy:
-    name: Test MediConnect EC2 SSH Connection
+    name: Deploy MediConnect to EC2
     runs-on: ubuntu-latest
 
-    needs:
-      - test
-      - package
+    needs: test
 
     if: >-
       ${{
@@ -145,6 +128,30 @@ jobs:
       cancel-in-progress: false
 
     steps:
+
+      # =====================================
+      # DOWNLOAD TESTED APPLICATION
+      # =====================================
+
+      - name: Download Release Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: mediconnect-release
+          path: release
+
+      - name: Verify Release Files
+        run: |
+          set -e
+
+          test -f release/index.html
+          test -f release/script.js
+          test -f release/style.css
+
+          echo "Release files verified"
+
+      # =====================================
+      # TEST SSH CONNECTION
+      # =====================================
 
       - name: Test SSH Connection
         uses: appleboy/ssh-action@v1
@@ -162,13 +169,139 @@ jobs:
 
             echo "SSH connection successful"
 
-            echo "Connected user:"
             whoami
-
-            echo "EC2 hostname:"
             hostname
-
-            echo "Current directory:"
             pwd
 
-            echo "SSH connection test passed"
+      # =====================================
+      # UPLOAD FILES TO EC2
+      # =====================================
+
+      - name: Upload Application to EC2
+        uses: appleboy/scp-action@v1
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          fingerprint: ${{ secrets.EC2_HOST_FINGERPRINT }}
+          port: 22
+
+          source: "release/*"
+          target: "/tmp/mediconnect-${{ github.sha }}"
+          strip_components: 1
+
+      # =====================================
+      # ACTIVATE RELEASE ON EC2
+      # =====================================
+
+      - name: Deploy Application
+        uses: appleboy/ssh-action@v1
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          fingerprint: ${{ secrets.EC2_HOST_FINGERPRINT }}
+          port: 22
+          command_timeout: 10m
+          envs: RELEASE_SHA
+
+          script: |
+            set -e
+
+            BASE="/var/www/mediconnect"
+            WEBROOT="/var/www/html"
+
+            SOURCE="/tmp/mediconnect-$RELEASE_SHA"
+            RELEASE="$BASE/releases/$RELEASE_SHA"
+
+            echo "Starting MediConnect deployment"
+
+            test -f "$SOURCE/index.html"
+            test -f "$SOURCE/script.js"
+            test -f "$SOURCE/style.css"
+
+            # Existing Nginx web root must be a symlink
+            test -L "$WEBROOT"
+
+            # Validate Nginx before deployment
+            sudo -n nginx -t
+
+            # Create release directory
+            sudo -n mkdir -p "$RELEASE"
+
+            # Copy application files
+            sudo -n cp -a "$SOURCE/." "$RELEASE/"
+
+            # Validate new release
+            test -f "$SOURCE/index.html"
+
+            # Record previous release for rollback
+            PREVIOUS=$(readlink -f "$WEBROOT")
+
+            # Activate new release atomically
+            sudo -n ln -s "$RELEASE" "$BASE/new-current"
+
+            sudo -n mv -Tf \
+              "$BASE/new-current" \
+              "$WEBROOT"
+
+            # Verify local website
+            if ! curl -fsS \
+              http://127.0.0.1/ \
+              -o /tmp/mediconnect-check.html; then
+
+              echo "Deployment failed. Restoring previous release."
+
+              sudo -n ln -s "$PREVIOUS" "$BASE/rollback-link"
+
+              sudo -n mv -Tf \
+                "$BASE/rollback-link" \
+                "$WEBROOT"
+
+              exit 1
+            fi
+
+            grep -q 'searchDoctor' \
+              /tmp/mediconnect-check.html
+
+            grep -q 'doctorList' \
+              /tmp/mediconnect-check.html
+
+            echo "MediConnect deployment successful"
+
+      # =====================================
+      # VERIFY DEPLOYMENT
+      # =====================================
+
+      - name: Verify Live Website
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          fingerprint: ${{ secrets.EC2_HOST_FINGERPRINT }}
+          port: 22
+
+          script: |
+            set -e
+
+            curl --fail --silent --show-error \
+              http://127.0.0.1/ \
+              -o /tmp/mediconnect-live.html
+
+            grep -q 'searchDoctor' \
+              /tmp/mediconnect-live.html
+
+            grep -q 'doctorList' \
+              /tmp/mediconnect-live.html
+
+            echo "MediConnect website verification passed"
+
+      - name: Deployment Completed
+        run: |
+          echo "MediConnect deployment completed"
+          echo "Branch: ${GITHUB_REF_NAME}"
+          echo "Commit: ${GITHUB_SHA}"
+          echo "Time: $(date -u)"
