@@ -1,0 +1,27 @@
+{
+  "name": "mediconnect",
+  "version": "1.0.0",
+  "description": "A responsive, browser-only doctor directory and appointment booking demo. It uses HTML, CSS, vanilla JavaScript, and browser `localStorage`; no account or backend is required.",
+  "main": "script.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kamalsharma209/MediConnect.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Kamalsharma209/MediConnect/issues"
+  },
+  "homepage": "https://github.com/Kamalsharma209/MediConnect#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "http-server": "^14.1.1"
+  }
+}
