@@ -493,7 +493,7 @@ jobs:
             --show-error \
             --retry 5 \
             --retry-delay 2 \
-            http://13.203.199.250/ \
+            "http://${PUBLIC_IP}/ \
             -o deployed.html
 
           grep -q 'searchDoctor' deployed.html
