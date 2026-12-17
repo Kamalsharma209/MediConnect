@@ -168,7 +168,9 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
 
       - name: Verify AWS Connection
-        run: aws sts get-caller-identity
+  run: |
+    aws sts get-caller-identity
+    aws configure list
 
       - name: Upload Release to S3
         run: |
