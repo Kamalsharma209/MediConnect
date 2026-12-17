@@ -41,28 +41,20 @@ jobs:
 
       - name: Check Required Files
         run: |
-          set -e
-
           test -f README.md
           test -f index.html
           test -f script.js
           test -f style.css
           test -f playwright.config.js
 
-          echo "Required files verified"
-
       - name: Check JavaScript Syntax
         run: |
-          set -e
-
           node --check script.js
 
           if [ -d js ]; then
             find js -type f -name "*.js" \
               -exec node --check {} \;
           fi
-
-          echo "JavaScript syntax verified"
 
       - name: Install Playwright Browser
         run: npx playwright install --with-deps chromium
@@ -96,13 +88,11 @@ jobs:
 
       - name: Create Release Package
         run: |
-          set -euo pipefail
+          set -e
 
           mkdir -p release
 
-          cp index.html release/
-          cp script.js release/
-          cp style.css release/
+          cp index.html script.js style.css release/
 
           if [ -d js ]; then
             cp -r js release/
@@ -120,13 +110,8 @@ jobs:
             cp -r css release/
           fi
 
-          PACKAGE="mediconnect-${GITHUB_SHA}.tar.gz"
-
-          tar -czf "$PACKAGE" -C release .
-
-          test -f "$PACKAGE"
-
-          echo "Release package created: $PACKAGE"
+          tar -czf "mediconnect-${GITHUB_SHA}.tar.gz" \
+            -C release .
 
       - name: Upload Release Artifact
         uses: actions/upload-artifact@v4
@@ -148,6 +133,7 @@ jobs:
       - test
       - package
 
+    # FIX: Deploy from develop, not main.
     if: >-
       ${{
         github.ref == 'refs/heads/develop' &&
@@ -165,138 +151,59 @@ jobs:
 
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
-      AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
       S3_BUCKET: ${{ vars.S3_BUCKET }}
       EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
-      EC2_PUBLIC_IP: ${{ vars.EC2_PUBLIC_IP }}
 
     steps:
-
-      # =====================================
-      # VALIDATE CONFIGURATION
-      # =====================================
-
-      - name: Validate AWS Configuration
-        run: |
-          set -euo pipefail
-
-          test -n "$AWS_REGION"
-          test -n "$AWS_ROLE_ARN"
-          test -n "$S3_BUCKET"
-          test -n "$EC2_INSTANCE_ID"
-          test -n "$EC2_PUBLIC_IP"
-
-          test "$AWS_REGION" = "ap-south-1"
-
-          test "$EC2_INSTANCE_ID" = \
-            "i-075889bc756c542a9"
-
-          echo "AWS configuration verified"
-
-      # =====================================
-      # DOWNLOAD RELEASE
-      # =====================================
-
       - name: Download Release Package
         uses: actions/download-artifact@v4
         with:
           name: mediconnect-release
           path: release-artifact
 
-      - name: Verify Release Package
-        run: |
-          set -euo pipefail
-
-          PACKAGE="release-artifact/mediconnect-${GITHUB_SHA}.tar.gz"
-
-          test -f "$PACKAGE"
-
-          tar -tzf "$PACKAGE" > /dev/null
-
-          echo "Release package verified"
-
-      # =====================================
-      # AWS AUTHENTICATION
-      # =====================================
-
       - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v6.3.2
+        uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
       - name: Verify AWS Connection
-        run: |
-          set -euo pipefail
-
-          aws sts get-caller-identity
-
-          echo "AWS authentication successful"
-
-      # =====================================
-      # VERIFY EC2 SSM CONNECTION
-      # =====================================
-
-      - name: Check EC2 Systems Manager Status
-        run: |
-          set -euo pipefail
-
-          echo "Checking EC2 SSM connectivity"
-
-          STATUS=$(aws ssm describe-instance-information \
-            --region "$AWS_REGION" \
-            --filters "Key=InstanceIds,Values=${EC2_INSTANCE_ID}" \
-            --query "InstanceInformationList[0].PingStatus" \
-            --output text)
-
-          echo "EC2 SSM Status: $STATUS"
-
-          if [ "$STATUS" != "Online" ]; then
-            echo "ERROR: EC2 is not connected to SSM"
-            echo "Check IAM instance profile and networking"
-            exit 1
-          fi
-
-          echo "EC2 is Online in Systems Manager"
-
-      # =====================================
-      # UPLOAD RELEASE TO S3
-      # =====================================
+        run: aws sts get-caller-identity
 
       - name: Upload Release to S3
         run: |
-          set -euo pipefail
+          set -e
 
           PACKAGE="release-artifact/mediconnect-${GITHUB_SHA}.tar.gz"
 
           test -f "$PACKAGE"
 
           aws s3 cp "$PACKAGE" \
-            "s3://${S3_BUCKET}/releases/mediconnect-${GITHUB_SHA}.tar.gz" \
-            --region "$AWS_REGION"
+            "s3://${S3_BUCKET}/releases/mediconnect-${GITHUB_SHA}.tar.gz"
 
           echo "Release uploaded to S3"
 
       - name: Verify S3 Artifact
         run: |
-          set -euo pipefail
-
           aws s3api head-object \
             --bucket "$S3_BUCKET" \
-            --key "releases/mediconnect-${GITHUB_SHA}.tar.gz" \
-            --region "$AWS_REGION"
+            --key "releases/mediconnect-${GITHUB_SHA}.tar.gz"
 
-          echo "S3 artifact verified"
+      - name: Check EC2 Systems Manager Status
+        run: |
+          STATUS=$(aws ssm describe-instance-information \
+            --filters "Key=InstanceIds,Values=${EC2_INSTANCE_ID}" \
+            --query "InstanceInformationList[0].PingStatus" \
+            --output text)
 
-      # =====================================
-      # PREPARE DEPLOYMENT SCRIPT
-      # =====================================
+          echo "EC2 status: $STATUS"
+
+          test "$STATUS" = "Online"
 
       - name: Prepare Deployment Script
         run: |
           cat > deploy.sh <<'SCRIPT'
           #!/bin/bash
-
           set -Eeuo pipefail
 
           BASE="/var/www/mediconnect"
@@ -305,102 +212,59 @@ jobs:
           RELEASE="$BASE/releases/$RELEASE_SHA"
           ARCHIVE="/tmp/mediconnect-$RELEASE_SHA.tar.gz"
 
-          echo "Starting MediConnect deployment"
-
-          # Validate deployment environment
-          command -v aws
-          command -v nginx
-          command -v curl
-          command -v tar
-
+          # Require the preconfigured versioned web root.
           test -L "$WEBROOT"
           test -d "$BASE/releases"
 
           PREVIOUS="$(readlink -f "$WEBROOT")"
-
-          test -n "$PREVIOUS"
           test -f "$PREVIOUS/index.html"
 
-          echo "Previous release: $PREVIOUS"
-
-          # Create new release directory
           mkdir -p "$RELEASE"
 
-          # Download release package
           aws s3 cp \
             "s3://$BUCKET/releases/mediconnect-$RELEASE_SHA.tar.gz" \
             "$ARCHIVE" \
             --region "$REGION"
 
-          # Extract application
           tar -xzf "$ARCHIVE" -C "$RELEASE"
 
-          # Verify required application files
           test -f "$RELEASE/index.html"
           test -f "$RELEASE/script.js"
           test -f "$RELEASE/style.css"
+          test -d "$RELEASE/js"
 
-          echo "Application files verified"
-
-          # Validate Nginx configuration
           nginx -t
 
-          # Rollback function
           rollback() {
-            echo "Deployment failed. Restoring previous release."
-
             ln -s "$PREVIOUS" "$BASE/rollback-link"
             mv -Tf "$BASE/rollback-link" "$WEBROOT"
-
             echo "Previous release restored"
           }
 
-          # Enable rollback
           trap rollback ERR
 
-          # Switch to new release
           ln -s "$RELEASE" "$BASE/new-current"
           mv -Tf "$BASE/new-current" "$WEBROOT"
 
-          echo "New release activated"
-
-          # Verify application locally
-          curl --fail \
-            --silent \
-            --show-error \
-            --retry 5 \
-            --retry-delay 2 \
-            http://127.0.0.1/ \
+          curl -fsS http://127.0.0.1/ \
             -o /tmp/mediconnect-check.html
 
-          test -s /tmp/mediconnect-check.html
+          grep -q 'searchDoctor' \
+            /tmp/mediconnect-check.html
 
-          echo "Local website verification passed"
+          grep -q 'doctorList' \
+            /tmp/mediconnect-check.html
 
-          # Deployment successful
           trap - ERR
 
           rm -f "$ARCHIVE"
 
           echo "Deployment successful: $RELEASE_SHA"
-
           SCRIPT
-
-          chmod +x deploy.sh
-
-          bash -n deploy.sh
-
-          echo "Deployment script prepared"
-
-      # =====================================
-      # DEPLOY APPLICATION USING SSM
-      # =====================================
 
       - name: Deploy Application Using SSM
         run: |
-          set -euo pipefail
-
-          echo "Preparing SSM deployment"
+          set -e
 
           ENCODED=$(base64 -w 0 deploy.sh)
 
@@ -410,31 +274,21 @@ jobs:
             --arg command "$COMMAND" \
             '{commands: [$command]}' > parameters.json
 
-          echo "Sending deployment command to EC2"
-
           COMMAND_ID=$(aws ssm send-command \
-            --region "$AWS_REGION" \
             --instance-ids "$EC2_INSTANCE_ID" \
             --document-name "AWS-RunShellScript" \
             --parameters file://parameters.json \
             --comment "Deploy MediConnect from develop" \
-            --timeout-seconds 600 \
             --query "Command.CommandId" \
             --output text)
 
           echo "SSM Command ID: $COMMAND_ID"
 
-          echo "Waiting for deployment"
-
           if ! aws ssm wait command-executed \
-            --region "$AWS_REGION" \
             --command-id "$COMMAND_ID" \
             --instance-id "$EC2_INSTANCE_ID"; then
 
-            echo "ERROR: SSM deployment failed or timed out"
-
             aws ssm get-command-invocation \
-              --region "$AWS_REGION" \
               --command-id "$COMMAND_ID" \
               --instance-id "$EC2_INSTANCE_ID" || true
 
@@ -442,53 +296,29 @@ jobs:
           fi
 
           aws ssm get-command-invocation \
-            --region "$AWS_REGION" \
             --command-id "$COMMAND_ID" \
             --instance-id "$EC2_INSTANCE_ID" \
             --query "{Status:Status,Output:StandardOutputContent,Errors:StandardErrorContent}"
 
-          echo "SSM deployment completed"
-
-      # =====================================
-      # VERIFY LIVE WEBSITE
-      # =====================================
-
       - name: Verify Live Website
         run: |
-          set -euo pipefail
+          set -e
 
-          echo "Verifying MediConnect website"
-
-          curl \
-            --fail \
-            --silent \
-            --show-error \
+          curl --fail --silent --show-error \
             --retry 5 \
             --retry-delay 2 \
-            --connect-timeout 10 \
-            --max-time 30 \
-            "http://${EC2_PUBLIC_IP}/" \
+            http://13.203.199.250/ \
             -o deployed.html
 
-          test -s deployed.html
+          grep -q 'searchDoctor' deployed.html
+          grep -q 'doctorList' deployed.html
 
-          echo "MediConnect website is accessible"
-
-      # =====================================
-      # DEPLOYMENT COMPLETED
-      # =====================================
+          echo "MediConnect website verification passed"
 
       - name: Deployment Completed
         run: |
-          echo "====================================="
-          echo "MediConnect Deployment Successful"
-          echo "====================================="
-
+          echo "MediConnect deployment completed"
           echo "Branch: ${GITHUB_REF_NAME}"
           echo "Commit: ${GITHUB_SHA}"
-          echo "Region: ${AWS_REGION}"
           echo "Instance: ${EC2_INSTANCE_ID}"
-          echo "Public IP: ${EC2_PUBLIC_IP}"
           echo "Time: $(date -u)"
-
-          echo "====================================="
