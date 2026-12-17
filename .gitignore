@@ -1,0 +1,14 @@
+# Environment variables and credentials
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Private keys
+*.pem
+*.key
+
+# Terraform state
+*.tfstate
+*.tfstate.*
+.terraform/
