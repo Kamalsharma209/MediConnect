@@ -1,6 +1,3 @@
-data "aws_iam_instance_profile" "mediconnect" {
-  name = "c2c-mediconnect-ec2"
-}
 resource "aws_vpc" "main" {
   cidr_block           = "10.0.0.0/16"
   enable_dns_support   = true
@@ -116,7 +113,7 @@ resource "aws_instance" "web" {
   subnet_id                   = aws_subnet.public.id
   vpc_security_group_ids      = [aws_security_group.web.id]
   associate_public_ip_address = true
-  iam_instance_profile = data.aws_iam_instance_profile.mediconnect.name
+
   root_block_device {
     volume_size = 16
     encrypted   = true
