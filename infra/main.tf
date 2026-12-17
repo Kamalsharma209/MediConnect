@@ -1,6 +1,3 @@
-data "aws_iam_instance_profile" "mediconnect" {
-  name = "c2c-mediconnect-ec2"
-}
 resource "aws_vpc" "main" {
   cidr_block           = "10.0.0.0/16"
   enable_dns_support   = true

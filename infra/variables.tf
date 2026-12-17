@@ -13,6 +13,7 @@ variable "project_name" {
 variable "allowed_ssh_cidr" {
   description = "Approved IP address for SSH"
   type        = string
+  default     = "16.4.42.239/32"
 }
 variable "ami_id" {
   description = "Ubuntu AMI ID for EC2"
